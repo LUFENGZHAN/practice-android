@@ -1,6 +1,7 @@
 # practice-android
 
-Android 开发练习工程，基于 Android Studio Empty Views Activity 模板，当前仅包含一个显示 `Hello World!` 的启动页。
+Android 开发练习工程，配套 `practice-web` / `springboot-server` 的 App 端：
+账号登录、自助注册、底部导航（首页 / 模型 / 房间 / 我的），以及「扫码确认网页端登录」。
 
 ## 基本信息
 
@@ -9,6 +10,28 @@ Android 开发练习工程，基于 Android Studio Empty Views Activity 模板�
 - Gradle 9.6.0 / AGP 9.4.1
 - minSdk 29 / targetSdk 37
 - 依赖管理：`gradle/libs.versions.toml`
+- 扫码：`com.journeyapps:zxing-android-embedded:4.3.0` + `com.google.zxing:core:3.5.3`
+- 网络：`HttpURLConnection` + `org.json`（无额外网络库）
+
+## 后端地址
+
+后端地址统一在 `app/src/main/java/com/practice/study/AppConfig.java` 的 `API_BASE_URL` 配置，页面上不展示、不提供输入：
+
+- 当前值：`http://192.168.31.72:8080`
+- 模拟器调试可改为 `http://10.0.2.2:8080`（访问宿主机 localhost）
+
+## 功能结构
+
+- `LoginActivity` — 账号密码登录（`POST /auth/login`），可跳转注册页
+- `RegisterActivity` — 自助注册（`POST /auth/register`），成功后返回登录页并回填账号
+- `MainActivity` — 底部导航容器
+  - `ui/HomeFragment` — 首页：扫一扫确认网页端登录（解析 `practice://qr-login?ticket=xxx` → `POST /auth/qr/confirm`）
+  - `ui/PlaceholderFragment` — 模型 / 房间占位页
+  - `ui/MineFragment` — 我的：账号信息（`GET /auth/profile`）、刷新登录状态、退出登录
+- `AppConfig` — 应用配置（后端地址 `API_BASE_URL`）
+- `data/SessionManager` — 本地 token / 用户信息
+- `net/ApiClient` — 接口封装，统一处理 `{ code, msg, data }`
+- `util/QrTicketUtils` — 二维码内容解析
 
 ## 运行
 
@@ -19,10 +42,3 @@ Android 开发练习工程，基于 Android Studio Empty Views Activity 模板�
 ```
 
 测试：`./gradlew test`（本地单元测试）、`./gradlew connectedAndroidTest`（设备端测试）。
-
-## 目录
-
-- `app/src/main/java/com/example/study/MainActivity.java` — 启动页
-- `app/src/main/res/layout/activity_main.xml` — 主布局
-- `app/src/main/AndroidManifest.xml` — 应用配置
-- `app/build.gradle.kts` — 模块构建配置
