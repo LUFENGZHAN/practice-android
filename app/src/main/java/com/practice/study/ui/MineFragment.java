@@ -1,23 +1,29 @@
 package com.practice.study.ui;
 
+import android.app.Dialog;
 import android.content.Context;
-import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.zxing.BarcodeFormat;
 import com.journeyapps.barcodescanner.ScanContract;
 import com.journeyapps.barcodescanner.ScanOptions;
@@ -35,9 +41,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * 我的：个人信息、扫一扫（确认网页端登录）、刷新登录状态、退出登录
+ * 我的：个人信息、扫一扫（确认网页端登录）、退出登录
+ * 登录态在后台静默校验：接口返回过期时由 ApiClient 用 refreshToken 自动无感刷新并重试，
+ * 只有被顶下线 / 被踢 / 刷新失败等不可恢复场景才会回到登录页
  * 扫码登录流程：扫码 → /auth/qr/scan 上报已扫描（网页端显示「已扫描，待确认」）
- * → App 弹窗确认 /auth/qr/confirm（网页端自动登录）或取消 /auth/qr/cancel（网页端提示已取消）
+ * → 全屏确认页「确认登录 / 取消登录」→ /auth/qr/confirm（网页端自动登录）或 /auth/qr/cancel（网页端提示已取消）
  */
 public class MineFragment extends Fragment {
 
@@ -48,10 +56,10 @@ public class MineFragment extends Fragment {
     private TextView tvAccount;
     private TextView tvMeta;
     private View rowScan;
-    private View rowRefresh;
     private MaterialCardView cardResult;
     private TextView tvResult;
     private MaterialButton btnLogout;
+    private Dialog confirmDialog;
 
     private final ActivityResultLauncher<ScanOptions> scanLauncher =
             registerForActivityResult(new ScanContract(), result -> {
@@ -87,17 +95,15 @@ public class MineFragment extends Fragment {
         tvAccount = view.findViewById(R.id.tv_account);
         tvMeta = view.findViewById(R.id.tv_meta);
         rowScan = view.findViewById(R.id.row_scan);
-        rowRefresh = view.findViewById(R.id.row_refresh);
         cardResult = view.findViewById(R.id.card_result);
         tvResult = view.findViewById(R.id.tv_result);
         btnLogout = view.findViewById(R.id.btn_logout);
 
         rowScan.setOnClickListener(v -> startScan());
-        rowRefresh.setOnClickListener(v -> refreshProfile(true));
         btnLogout.setOnClickListener(v -> doLogout());
 
         renderAccount();
-        refreshProfile(false);
+        refreshProfile();
     }
 
     // ---------------- 账号展示 ----------------
@@ -167,20 +173,68 @@ public class MineFragment extends Fragment {
         });
     }
 
-    /** 第二步：弹窗让用户确认或取消（类似支付宝 / 淘宝扫码后的确认页） */
+    /** 第二步：全屏确认页让用户确认或取消（类似支付宝 / 淘宝扫码后的确认页） */
     private void showConfirmDialog(String ticket) {
         if (!isAdded() || getContext() == null) {
             return;
         }
+        dismissConfirmDialog();
+        Context context = requireContext();
+        Dialog dialog = new Dialog(context, R.style.Theme_Study_FullScreenDialog);
+        View content = LayoutInflater.from(context).inflate(R.layout.dialog_qr_confirm, null, false);
+        dialog.setContentView(content);
+        dialog.setCancelable(false);
+        dialog.setCanceledOnTouchOutside(false);
+
         String nickname = displayName();
         String username = session.getUsername();
-        new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.qr_confirm_title)
-                .setMessage(getString(R.string.qr_confirm_message, nickname, username))
-                .setCancelable(false)
-                .setPositiveButton(R.string.qr_confirm_ok, (dialog, which) -> confirmQr(ticket))
-                .setNegativeButton(R.string.qr_confirm_cancel, (dialog, which) -> cancelQr(ticket))
-                .show();
+        String roleName = session.getRoleName();
+        TextView tvDialogAvatar = content.findViewById(R.id.tv_dialog_avatar);
+        TextView tvDialogName = content.findViewById(R.id.tv_dialog_name);
+        TextView tvDialogAccount = content.findViewById(R.id.tv_dialog_account);
+        tvDialogAvatar.setText(nickname.substring(0, 1).toUpperCase(Locale.getDefault()));
+        tvDialogName.setText(nickname);
+        tvDialogAccount.setText("账号：" + (TextUtils.isEmpty(username) ? "-" : username)
+                + " · 角色：" + (TextUtils.isEmpty(roleName) ? "-" : roleName));
+
+        content.findViewById(R.id.btn_qr_confirm).setOnClickListener(v -> {
+            dialog.dismiss();
+            confirmQr(ticket);
+        });
+        content.findViewById(R.id.btn_qr_cancel).setOnClickListener(v -> {
+            dialog.dismiss();
+            cancelQr(ticket);
+        });
+
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            WindowCompat.setDecorFitsSystemWindows(window, false);
+            ViewCompat.setOnApplyWindowInsetsListener(content, (v, insets) -> {
+                Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                return insets;
+            });
+        }
+        confirmDialog = dialog;
+        dialog.show();
+        if (window != null) {
+            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            ViewCompat.requestApplyInsets(content);
+        }
+    }
+
+    private void dismissConfirmDialog() {
+        if (confirmDialog != null) {
+            try {
+                if (confirmDialog.isShowing()) {
+                    confirmDialog.dismiss();
+                }
+            } catch (Exception ignored) {
+                // 弹窗已随页面销毁时忽略
+            }
+            confirmDialog = null;
+        }
     }
 
     private void confirmQr(String ticket) {
@@ -232,14 +286,15 @@ public class MineFragment extends Fragment {
 
     // ---------------- 登录态 / 退出 ----------------
 
-    /** 拉取 /auth/profile 校验登录态并刷新账号信息；401 表示被顶下线或登录过期 */
-    private void refreshProfile(boolean userTriggered) {
+    /**
+     * 静默校验登录态并刷新账号信息。
+     * token 过期时 ApiClient 会用 refreshToken 自动无感刷新并重试，用户无感知；
+     * 只有被顶下线 / 被踢 / 刷新失败等不可恢复场景才会回到登录页
+     */
+    private void refreshProfile() {
         if (!session.isLoggedIn()) {
             handleSessionInvalid();
             return;
-        }
-        if (userTriggered) {
-            setActionsEnabled(false);
         }
         executor.execute(() -> {
             try {
@@ -247,34 +302,21 @@ public class MineFragment extends Fragment {
                 if (data != null) {
                     session.saveLogin(
                             session.getToken(),
+                            session.getRefreshToken(),
                             data.optString("username", session.getUsername()),
                             data.optString("nickname", session.getNickname()),
                             data.optString("roleName", session.getRoleName())
                     );
                 }
-                postToUi(() -> {
-                    setActionsEnabled(true);
-                    renderAccount();
-                    if (userTriggered) {
-                        Toast.makeText(requireContext(), R.string.toast_status_ok, Toast.LENGTH_SHORT).show();
-                    }
-                });
+                postToUi(this::renderAccount);
             } catch (ApiException e) {
                 postToUi(() -> {
-                    setActionsEnabled(true);
                     if (e.isUnauthorized()) {
                         handleUnauthorized(e.getMessage());
-                    } else if (userTriggered) {
-                        Toast.makeText(requireContext(), e.getMessage(), Toast.LENGTH_LONG).show();
                     }
                 });
-            } catch (Exception e) {
-                postToUi(() -> {
-                    setActionsEnabled(true);
-                    if (userTriggered) {
-                        Toast.makeText(requireContext(), R.string.toast_network_error, Toast.LENGTH_SHORT).show();
-                    }
-                });
+            } catch (Exception ignored) {
+                // 网络异常时不打扰用户，保持本地账号展示
             }
         });
     }
@@ -315,7 +357,6 @@ public class MineFragment extends Fragment {
 
     private void setActionsEnabled(boolean enabled) {
         rowScan.setEnabled(enabled);
-        rowRefresh.setEnabled(enabled);
         btnLogout.setEnabled(enabled);
     }
 
@@ -334,6 +375,7 @@ public class MineFragment extends Fragment {
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        dismissConfirmDialog();
         if (executor != null) {
             executor.shutdownNow();
         }

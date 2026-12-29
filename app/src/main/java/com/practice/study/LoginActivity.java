@@ -120,6 +120,7 @@ public class LoginActivity extends AppCompatActivity {
                 JSONObject user = data.optJSONObject("user");
                 session.saveLogin(
                         token,
+                        data == null ? "" : data.optString("refreshToken", ""),
                         user == null ? username : user.optString("username", username),
                         user == null ? "" : user.optString("nickname", ""),
                         user == null ? "" : user.optString("roleName", "")

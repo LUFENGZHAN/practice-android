@@ -16,7 +16,7 @@ import com.practice.study.R;
 import com.practice.study.data.SessionManager;
 
 /**
- * 首页：品牌问候卡 + 快捷入口（模型 / 房间）+ 扫码登录指引
+ * 首页：品牌问候卡 + 快捷入口（模型 / 房间）
  * 扫码确认网页端登录的入口放在「我的」页（类似支付宝 / 淘宝的扫一扫）
  */
 public class HomeFragment extends Fragment {

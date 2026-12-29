@@ -19,6 +19,14 @@
 
     <style name="Theme.Study" parent="Base.Theme.Study" />
 
+    <!-- 扫码确认全屏弹窗 -->
+    <style name="Theme.Study.FullScreenDialog" parent="Base.Theme.Study">
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@color/surface_soft</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+
     <!-- 底部导航：选中胶囊底色 -->
     <style name="Widget.Study.BottomNav.ActiveIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
         <item name="android:color">@color/brand_primary_container</item>

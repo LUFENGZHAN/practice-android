@@ -32,29 +32,29 @@
     <string name="home_greeting">你好，%1$s</string>
     <string name="home_welcome">欢迎回到 Practice</string>
     <string name="home_quick_title">快捷入口</string>
-    <string name="home_model_desc">浏览与管理 3D 模型</string>
-    <string name="home_room_desc">加入或创建互动房间</string>
-    <string name="home_scan_tip_title">扫码登录网页端</string>
-    <string name="home_scan_tip_desc">在电脑端登录页选择「扫码登录」，打开 App 底部「我的」→「扫一扫」，扫描后在手机上确认即可完成网页端登录。</string>
+    <string name="home_model_desc">模型功能开发中</string>
+    <string name="home_room_desc">房间功能开发中</string>
 
-    <!-- 模型 / 房间 -->
+    <!-- 模型 / 房间（暂未开放，统一展示开发中占位） -->
     <string name="model_title">模型</string>
-    <string name="model_placeholder">模型能力即将上线，敬请期待</string>
+    <string name="model_placeholder">模型功能正在开发中，敬请期待</string>
     <string name="room_title">房间</string>
-    <string name="room_placeholder">房间列表即将上线，敬请期待</string>
+    <string name="room_placeholder">房间功能正在开发中，敬请期待</string>
+    <string name="placeholder_badge">开发中</string>
 
     <!-- 我的 -->
     <string name="mine_title">我的</string>
     <string name="mine_section_tools">常用功能</string>
     <string name="mine_scan_title">扫一扫</string>
     <string name="mine_scan_subtitle">扫描网页端登录二维码</string>
-    <string name="mine_refresh_title">刷新登录状态</string>
-    <string name="mine_refresh_subtitle">校验当前登录是否有效</string>
     <string name="main_logout">退出登录</string>
 
     <!-- 扫码确认 -->
     <string name="qr_confirm_title">确认登录网页端</string>
+    <string name="qr_confirm_subtitle">Practice 网页端</string>
     <string name="qr_confirm_message">账号：%1$s（%2$s）\n\n确认后，网页端将使用该账号登录。</string>
+    <string name="qr_confirm_tip_title">确认后将使用以下账号登录网页端</string>
+    <string name="qr_confirm_safe_tip">如非本人操作，请取消登录</string>
     <string name="qr_confirm_ok">确认登录</string>
     <string name="qr_confirm_cancel">取消登录</string>
     <string name="qr_scan_prompt">对准网页登录二维码</string>
@@ -66,8 +66,7 @@
     <string name="qr_status_failed">操作失败：%1$s</string>
     <string name="qr_status_invalid">不是有效的登录二维码</string>
 
-    <!-- 3D 操作页 -->
-    <string name="placeholder_open_3d">进入 3D 演示</string>
+    <!-- 3D 操作页（入口已暂时下线，保留页面代码待后续恢复） -->
     <string name="scene3d_title">3D 操作区</string>
     <string name="scene3d_hint">横屏功能已全面禁用，当前页面固定竖屏；后续 3D 操作需要横屏时再单独放开</string>
     <string name="scene3d_back">返回</string>
@@ -82,5 +81,4 @@
     <string name="toast_network_error">网络异常，请检查网络后重试</string>
     <string name="toast_scan_canceled">已取消扫描</string>
     <string name="toast_confirm_success">已确认登录</string>
-    <string name="toast_status_ok">登录状态正常</string>
 </resources>

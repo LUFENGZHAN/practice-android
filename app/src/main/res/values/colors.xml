@@ -18,4 +18,10 @@
     <color name="icon_bg_mint">#E6F8F1</color>
     <color name="divider">#F0F2F7</color>
     <color name="chip_translucent">#33FFFFFF</color>
+
+    <!-- 开发中徽标 / 退出按钮 -->
+    <color name="badge_developing_bg">#FFF3E0</color>
+    <color name="badge_developing_text">#E08A00</color>
+    <color name="logout_bg">#FFECEC</color>
+    <color name="logout_text">#E5484D</color>
 </resources>

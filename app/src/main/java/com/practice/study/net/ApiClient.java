@@ -27,6 +27,8 @@ public final class ApiClient {
     private static final int TIMEOUT_MS = 15000;
     /** 显式声明 Android UA，后端据此识别设备类型为 H5，与 Web 端（PC）会话互不互斥 */
     private static final String USER_AGENT = "PracticeApp/1.0 (Android)";
+    /** 多个线程同时遇到 401 时只刷新一次，避免重复消耗一次性 refreshToken */
+    private static final Object REFRESH_LOCK = new Object();
 
     private ApiClient() {
     }
@@ -89,8 +91,76 @@ public final class ApiClient {
         request(context, "POST", "/auth/qr/cancel", body, true);
     }
 
-    /** @param withAuth 是否携带 Authorization: Bearer token */
+    /**
+     * 统一请求入口：携带登录凭证的请求若遇到 401（登录过期 / 凭证无效），
+     * 先用本地 refreshToken 静默换新 token 并自动重试一次（无感刷新）；
+     * 被顶下线 / 被踢 / 账号禁用 / 刷新失败等不可恢复场景直接抛出原异常。
+     */
     private static JSONObject request(Context context, String method, String path,
+                                      JSONObject body, boolean withAuth)
+            throws ApiException, IOException, JSONException {
+        String usedToken = withAuth ? SessionManager.get(context).getToken() : "";
+        try {
+            return execute(context, method, path, body, withAuth);
+        } catch (ApiException e) {
+            if (!withAuth || !canRefresh(e)) {
+                throw e;
+            }
+            if (!tryRefresh(context, usedToken)) {
+                throw e;
+            }
+            return execute(context, method, path, body, withAuth);
+        }
+    }
+
+    /** 仅登录过期 / 凭证无效类 401 才尝试刷新；被顶下线、被踢、冻结、禁用、用户不存在直接失败 */
+    private static boolean canRefresh(ApiException e) {
+        if (e.getCode() != 401) {
+            return false;
+        }
+        String message = e.getMessage() == null ? "" : e.getMessage();
+        if (message.contains("其他设备") || message.contains("强制下线")
+                || message.contains("冻结") || message.contains("禁用") || message.contains("不存在")) {
+            return false;
+        }
+        return message.contains("过期") || message.contains("请先登录")
+                || message.contains("无效") || message.contains("格式错误");
+    }
+
+    /**
+     * 无感刷新：用本地 refreshToken 调 /auth/refresh 换新 token 并保存到本地。
+     * 若其他线程已刷新过（本地 token 已变化）则直接视为刷新成功，由调用方重试原请求
+     */
+    private static boolean tryRefresh(Context context, String failedToken) {
+        synchronized (REFRESH_LOCK) {
+            SessionManager session = SessionManager.get(context);
+            String currentToken = session.getToken();
+            if (!currentToken.isEmpty() && !currentToken.equals(failedToken)) {
+                return true;
+            }
+            String refreshToken = session.getRefreshToken();
+            if (refreshToken.isEmpty()) {
+                return false;
+            }
+            try {
+                JSONObject body = new JSONObject();
+                body.put("refreshToken", refreshToken);
+                JSONObject data = execute(context, "POST", "/auth/refresh", body, false);
+                String newToken = data == null ? "" : data.optString("tokenValue", "");
+                if (newToken.isEmpty()) {
+                    return false;
+                }
+                String newRefreshToken = data.optString("refreshToken", "");
+                session.updateTokens(newToken, newRefreshToken.isEmpty() ? refreshToken : newRefreshToken);
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+    }
+
+    /** @param withAuth 是否携带 Authorization: Bearer token */
+    private static JSONObject execute(Context context, String method, String path,
                                       JSONObject body, boolean withAuth)
             throws ApiException, IOException, JSONException {
         SessionManager session = SessionManager.get(context);

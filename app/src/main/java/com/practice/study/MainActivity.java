@@ -57,10 +57,12 @@ public class MainActivity extends AppCompatActivity {
         Fragment fragment;
         if (itemId == R.id.nav_model) {
             tag = TAG_MODEL;
-            fragment = PlaceholderFragment.newInstance(getString(R.string.model_title), getString(R.string.model_placeholder));
+            fragment = PlaceholderFragment.newInstance(
+                    getString(R.string.model_title), getString(R.string.model_placeholder), R.drawable.ic_model);
         } else if (itemId == R.id.nav_room) {
             tag = TAG_ROOM;
-            fragment = PlaceholderFragment.newInstance(getString(R.string.room_title), getString(R.string.room_placeholder));
+            fragment = PlaceholderFragment.newInstance(
+                    getString(R.string.room_title), getString(R.string.room_placeholder), R.drawable.ic_room);
         } else if (itemId == R.id.nav_mine) {
             tag = TAG_MINE;
             fragment = new MineFragment();
