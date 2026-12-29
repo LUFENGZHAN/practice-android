@@ -18,14 +18,20 @@ import org.json.JSONObject;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 
 /**
  * 强制下线 WebSocket 监听：
  * 登录后保持 /ws?token=xxx 长连接，被其他设备在「登录设备」中下线（或账号被禁用 / 重置密码 / 删除）时，
  * 服务端推送 { type: "KICK_OUT", message }，立即清理本地登录态并跳转登录页（无需等下一次请求返回 401）
+ *
+ * 线程模型：连接、关闭等可能阻塞的操作统一在后台单线程 wsExecutor 顺序执行；
+ * WebSocket 回调（onOpen / onClose 等）只向 wsExecutor 投递任务，不直接加锁等待主线程；
+ * 主线程只负责登录态清理与界面跳转，避免与读写线程互等导致主线程卡死（ANR）
  */
 public final class KickSocketManager {
 
@@ -33,16 +39,24 @@ public final class KickSocketManager {
     private static final long HEARTBEAT_INTERVAL_SECONDS = 25;
     /** 与网页端一致：定时调用 /auth/heartbeat，鉴权失效时退出登录（WebSocket 断连 / 后台休眠时的保底） */
     private static final long SESSION_CHECK_INTERVAL_SECONDS = 10;
+    private static final long CONNECT_TIMEOUT_SECONDS = 10;
 
     private static KickSocketManager instance;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    /** 所有 WebSocket 生命周期操作都在该后台线程按顺序执行，避免阻塞主线程 */
+    private final ExecutorService wsExecutor = Executors.newSingleThreadExecutor(daemonFactory("kick-ws"));
+    /** 仅保护跨线程状态标记，临界区内不执行任何阻塞 IO 或外部回调 */
+    private final Object lock = new Object();
+
+    /** 以下字段只在 wsExecutor 线程读写 */
     private WebSocketClient client;
     private ScheduledExecutorService heartbeat;
     private ScheduledExecutorService sessionCheck;
-    private Context appContext;
     private String currentToken = "";
-    private boolean stopped = true;
+
+    private volatile Context appContext;
+    private volatile boolean stopped = true;
     private boolean reconnectScheduled;
 
     private KickSocketManager() {
@@ -55,15 +69,47 @@ public final class KickSocketManager {
         return instance;
     }
 
-    /** 建立连接（同 token 已连接时跳过）；任意线程可调用 */
-    public synchronized void connect(Context context) {
-        appContext = context.getApplicationContext();
-        String token = SessionManager.get(appContext).getToken();
+    /** 建立连接（同 token 已连接时跳过）；任意线程可调用，不会阻塞调用线程 */
+    public void connect(Context context) {
+        Context ctx = context.getApplicationContext();
+        appContext = ctx;
+        stopped = false;
+        wsExecutor.execute(() -> doConnect(ctx));
+    }
+
+    /** token 已更新（无感刷新）后强制用新 token 重连；不会阻塞调用线程 */
+    public void reconnect(Context context) {
+        Context ctx = context.getApplicationContext();
+        appContext = ctx;
+        wsExecutor.execute(() -> {
+            if (stopped) {
+                return;
+            }
+            closeClient();
+            doConnect(ctx);
+        });
+    }
+
+    /** 主动断开且不再重连（退出登录 / 被踢下线 / 登录失效时调用）；不会阻塞调用线程 */
+    public void stop() {
+        synchronized (lock) {
+            stopped = true;
+            reconnectScheduled = false;
+        }
+        mainHandler.removeCallbacksAndMessages(null);
+        wsExecutor.execute(this::doStop);
+    }
+
+    // ---------------- WebSocket 生命周期（均在 wsExecutor 线程执行） ----------------
+
+    private void doConnect(Context ctx) {
+        if (stopped) {
+            return;
+        }
+        String token = SessionManager.get(ctx).getToken();
         if (token.isEmpty()) {
             return;
         }
-        stopped = false;
-        reconnectScheduled = false;
         // 登录态心跳：App 回到前台 / 首次连接时立即校验一次，之后每 10 秒校验
         startSessionCheck();
         checkSessionOnce();
@@ -71,13 +117,15 @@ public final class KickSocketManager {
             return;
         }
         closeClient();
-        currentToken = token;
+        if (stopped) {
+            return;
+        }
         WebSocketClient ws;
         try {
             ws = new WebSocketClient(URI.create(buildUrl(token))) {
                 @Override
                 public void onOpen(ServerHandshake handshake) {
-                    startHeartbeat(this);
+                    wsExecutor.execute(() -> startHeartbeat(this));
                 }
 
                 @Override
@@ -87,7 +135,8 @@ public final class KickSocketManager {
 
                 @Override
                 public void onClose(int code, String reason, boolean remote) {
-                    onSocketClosed(this);
+                    // 回调运行在 WebSocket 读写线程：只投递到后台线程，不在此加锁或等待
+                    wsExecutor.execute(() -> onSocketClosed(this));
                 }
 
                 @Override
@@ -100,93 +149,79 @@ public final class KickSocketManager {
             return;
         }
         client = ws;
+        currentToken = token;
         try {
-            ws.connect();
+            boolean connected = ws.connectBlocking(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            if (!connected) {
+                closeClient();
+                scheduleReconnect();
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            closeClient();
         } catch (Exception e) {
+            closeClient();
             scheduleReconnect();
         }
     }
 
-    /** token 已更新（无感刷新）后强制用新 token 重连 */
-    public synchronized void reconnect(Context context) {
-        closeClient();
-        connect(context);
-    }
-
-    /** 主动断开且不再重连（退出登录 / 被踢下线 / 登录失效时调用） */
-    public synchronized void stop() {
-        stopped = true;
-        reconnectScheduled = false;
-        mainHandler.removeCallbacksAndMessages(null);
+    private void doStop() {
         stopSessionCheck();
         closeClient();
     }
 
-    private void handleMessage(String message) {
-        if (message == null) {
-            return;
-        }
-        try {
-            JSONObject json = new JSONObject(message);
-            if (!"KICK_OUT".equals(json.optString("type"))) {
-                return;
-            }
-            String text = json.optString("message", "");
-            mainHandler.post(() -> handleKickOut(text));
-        } catch (Exception ignored) {
-            // 非 JSON 或格式异常时忽略（如 PONG）
-        }
-    }
-
-    private void handleKickOut(String message) {
-        if (appContext == null) {
-            return;
-        }
-        // WebSocket 推送与心跳保底可能同时触发，已清理过登录态时避免重复跳转 / 重复提示
-        if (!SessionManager.get(appContext).isLoggedIn()) {
-            stop();
-            return;
-        }
-        stop();
-        SessionManager.get(appContext).clearLogin();
-        String text = message == null || message.isEmpty()
-                ? appContext.getString(R.string.kick_default_message) : message;
-        Toast.makeText(appContext, text, Toast.LENGTH_LONG).show();
-        Intent intent = new Intent(appContext, LoginActivity.class);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        appContext.startActivity(intent);
-    }
-
-    private synchronized void onSocketClosed(WebSocketClient ws) {
+    private void onSocketClosed(WebSocketClient ws) {
         if (ws != client) {
             return;
         }
         client = null;
         currentToken = "";
         stopHeartbeat();
-        if (!stopped && appContext != null && SessionManager.get(appContext).isLoggedIn()) {
+        Context ctx = appContext;
+        if (!stopped && ctx != null && SessionManager.get(ctx).isLoggedIn()) {
             scheduleReconnect();
         }
     }
 
-    private void scheduleReconnect() {
-        if (stopped || reconnectScheduled || appContext == null) {
-            return;
+    private void closeClient() {
+        stopHeartbeat();
+        WebSocketClient ws = client;
+        client = null;
+        currentToken = "";
+        if (ws != null) {
+            try {
+                ws.close();
+            } catch (Exception ignored) {
+                // 忽略关闭异常
+            }
         }
-        reconnectScheduled = true;
+    }
+
+    private void scheduleReconnect() {
+        Context ctx = appContext;
+        synchronized (lock) {
+            if (stopped || reconnectScheduled || ctx == null) {
+                return;
+            }
+            reconnectScheduled = true;
+        }
         mainHandler.postDelayed(() -> {
-            synchronized (KickSocketManager.this) {
+            synchronized (lock) {
                 reconnectScheduled = false;
+                if (stopped || appContext == null) {
+                    return;
+                }
             }
-            if (!stopped && appContext != null) {
-                connect(appContext);
-            }
+            // connect 只投递到后台线程，主线程不做网络操作
+            connect(ctx);
         }, RECONNECT_DELAY_MS);
     }
 
+    // ---------------- 心跳与前台保底校验 ----------------
+
     private void startHeartbeat(WebSocketClient ws) {
         stopHeartbeat();
-        heartbeat = Executors.newSingleThreadScheduledExecutor();
+        heartbeat = Executors.newSingleThreadScheduledExecutor(daemonFactory("kick-ws-ping"));
         heartbeat.scheduleAtFixedRate(() -> {
             try {
                 if (ws.isOpen()) {
@@ -206,11 +241,11 @@ public final class KickSocketManager {
     }
 
     /** 启动定时登录态校验（同一时间只保留一个调度线程） */
-    private synchronized void startSessionCheck() {
+    private void startSessionCheck() {
         if (sessionCheck != null && !sessionCheck.isShutdown()) {
             return;
         }
-        sessionCheck = Executors.newSingleThreadScheduledExecutor();
+        sessionCheck = Executors.newSingleThreadScheduledExecutor(daemonFactory("kick-session-check"));
         sessionCheck.scheduleAtFixedRate(this::syncSession, SESSION_CHECK_INTERVAL_SECONDS, SESSION_CHECK_INTERVAL_SECONDS, TimeUnit.SECONDS);
     }
 
@@ -245,18 +280,51 @@ public final class KickSocketManager {
         }
     }
 
-    private void closeClient() {
-        stopHeartbeat();
-        WebSocketClient ws = client;
-        client = null;
-        currentToken = "";
-        if (ws != null) {
-            try {
-                ws.close();
-            } catch (Exception ignored) {
-                // 忽略关闭异常
-            }
+    // ---------------- 被踢下线处理 ----------------
+
+    private void handleMessage(String message) {
+        if (message == null) {
+            return;
         }
+        try {
+            JSONObject json = new JSONObject(message);
+            if (!"KICK_OUT".equals(json.optString("type"))) {
+                return;
+            }
+            String text = json.optString("message", "");
+            mainHandler.post(() -> handleKickOut(text));
+        } catch (Exception ignored) {
+            // 非 JSON 或格式异常时忽略（如 PONG）
+        }
+    }
+
+    /** 主线程只做登录态清理与界面跳转，不执行任何 WebSocket 关闭/网络操作 */
+    private void handleKickOut(String message) {
+        Context context = appContext;
+        if (context == null) {
+            return;
+        }
+        // WebSocket 推送与心跳保底可能同时触发，已清理过登录态时避免重复跳转 / 重复提示
+        if (!SessionManager.get(context).isLoggedIn()) {
+            stop();
+            return;
+        }
+        stop();
+        SessionManager.get(context).clearLogin();
+        String text = message == null || message.isEmpty()
+                ? context.getString(R.string.kick_default_message) : message;
+        Toast.makeText(context, text, Toast.LENGTH_LONG).show();
+        Intent intent = new Intent(context, LoginActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        context.startActivity(intent);
+    }
+
+    private static ThreadFactory daemonFactory(String name) {
+        return runnable -> {
+            Thread thread = new Thread(runnable, name);
+            thread.setDaemon(true);
+            return thread;
+        };
     }
 
     private static String buildUrl(String token) throws Exception {

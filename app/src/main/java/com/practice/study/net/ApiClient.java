@@ -120,12 +120,10 @@ public final class ApiClient {
 
     /**
      * 下载头像并居中裁剪为圆形 Bitmap（/uploads/** 免登录，无需携带 token）；
-     * avatar 为后端返回的相对路径（如 /uploads/2026/12/xxx.png）或完整 URL
+     * avatar 为后端返回的完整 URL（如 http://192.168.31.72:8080/uploads/2026/12/xxx.png），前端无需拼接
      */
     public static Bitmap fetchCircularBitmap(String avatar) throws IOException {
-        String url = avatar.startsWith("http://") || avatar.startsWith("https://")
-                ? avatar : AppConfig.API_BASE_URL + avatar;
-        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        HttpURLConnection connection = (HttpURLConnection) new URL(avatar).openConnection();
         connection.setRequestMethod("GET");
         connection.setConnectTimeout(TIMEOUT_MS);
         connection.setReadTimeout(TIMEOUT_MS);
