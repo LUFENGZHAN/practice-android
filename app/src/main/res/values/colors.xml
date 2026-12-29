@@ -19,6 +19,11 @@
     <color name="divider">#F0F2F7</color>
     <color name="chip_translucent">#33FFFFFF</color>
 
+    <!-- 登录设备状态点：当前设备青色，其他在线设备绿色 -->
+    <color name="dot_current">#00C8D4</color>
+    <color name="dot_online">#10B981</color>
+    <color name="dot_idle">#C0C6D4</color>
+
     <!-- 开发中徽标 / 退出按钮 -->
     <color name="badge_developing_bg">#FFF3E0</color>
     <color name="badge_developing_text">#E08A00</color>

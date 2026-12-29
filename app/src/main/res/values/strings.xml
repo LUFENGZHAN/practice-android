@@ -44,10 +44,32 @@
 
     <!-- 我的 -->
     <string name="mine_title">我的</string>
+    <string name="mine_avatar_desc">头像</string>
     <string name="mine_section_tools">常用功能</string>
     <string name="mine_scan_title">扫一扫</string>
     <string name="mine_scan_subtitle">扫描网页端登录二维码</string>
+    <string name="mine_devices_title">登录设备</string>
+    <string name="mine_devices_subtitle">查看并下线其他登录设备</string>
     <string name="main_logout">退出登录</string>
+
+    <!-- 登录设备 -->
+    <string name="devices_title">登录设备</string>
+    <string name="devices_desc">同一账号可在 PC、App 等多端同时在线，可随时下线其他设备</string>
+    <string name="devices_refresh">刷新</string>
+    <string name="devices_current">当前设备</string>
+    <string name="devices_kick">下线</string>
+    <string name="devices_back">返回</string>
+    <string name="devices_empty">暂无登录设备</string>
+    <string name="devices_unknown">未知设备</string>
+    <string name="devices_ip">IP 地址：%1$s</string>
+    <string name="devices_login_at">登录时间：%1$s</string>
+    <string name="devices_kick_title">下线设备</string>
+    <string name="devices_kick_message">确定将「%1$s」下线吗？下线后该设备需重新登录。</string>
+    <string name="devices_kick_confirm">下线</string>
+    <string name="devices_kick_cancel">取消</string>
+    <string name="devices_kick_success">已将该设备下线</string>
+    <string name="devices_load_failed">加载失败：%1$s</string>
+    <string name="devices_kick_failed">下线失败：%1$s</string>
 
     <!-- 扫码确认 -->
     <string name="qr_confirm_title">确认登录网页端</string>
@@ -81,4 +103,5 @@
     <string name="toast_network_error">网络异常，请检查网络后重试</string>
     <string name="toast_scan_canceled">已取消扫描</string>
     <string name="toast_confirm_success">已确认登录</string>
+    <string name="kick_default_message">你已被强制下线，请重新登录</string>
 </resources>

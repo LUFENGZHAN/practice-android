@@ -14,6 +14,7 @@ public final class SessionManager {
     private static final String KEY_USERNAME = "username";
     private static final String KEY_NICKNAME = "nickname";
     private static final String KEY_ROLE_NAME = "role_name";
+    private static final String KEY_AVATAR = "avatar";
 
     private static SessionManager instance;
 
@@ -55,6 +56,18 @@ public final class SessionManager {
         return prefs.getString(KEY_ROLE_NAME, "");
     }
 
+    /** 头像地址（后端返回的 /uploads/... 相对路径，空串表示未上传头像） */
+    public String getAvatar() {
+        return prefs.getString(KEY_AVATAR, "");
+    }
+
+    /** 单独更新头像地址（登录或拉取个人资料时同步，不影响其他用户信息） */
+    public void saveAvatar(String avatar) {
+        prefs.edit()
+                .putString(KEY_AVATAR, avatar == null ? "" : avatar)
+                .apply();
+    }
+
     public void saveLogin(String token, String refreshToken, String username, String nickname, String roleName) {
         prefs.edit()
                 .putString(KEY_TOKEN, token == null ? "" : token)
@@ -80,6 +93,7 @@ public final class SessionManager {
                 .remove(KEY_USERNAME)
                 .remove(KEY_NICKNAME)
                 .remove(KEY_ROLE_NAME)
+                .remove(KEY_AVATAR)
                 .apply();
     }
 }

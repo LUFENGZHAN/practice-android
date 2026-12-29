@@ -40,6 +40,8 @@ dependencies {
     // 扫码确认网页登录：zxing-android-embedded 提供现成的扫码界面与相机权限处理
     implementation(libs.zxing.embedded)
     implementation(libs.zxing.core)
+    // 强制下线推送：WebSocket 长连接客户端（纯 Java，无传递依赖）
+    implementation(libs.java.websocket)
     testImplementation(libs.junit)
     androidTestImplementation(libs.espresso.core)
     androidTestImplementation(libs.ext.junit)

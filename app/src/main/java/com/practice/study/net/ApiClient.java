@@ -1,10 +1,18 @@
 package com.practice.study.net;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.BitmapShader;
+import android.graphics.Canvas;
+import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.graphics.Shader;
 
 import com.practice.study.AppConfig;
 import com.practice.study.data.SessionManager;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -61,6 +69,11 @@ public final class ApiClient {
         request(context, "POST", "/auth/logout", null, true);
     }
 
+    /** 心跳检测：token 过期 / 被踢下线 / 账号被禁用时返回 401（由 ApiException 抛出） */
+    public static void heartbeat(Context context) throws ApiException, IOException, JSONException {
+        requestData(context, "GET", "/auth/heartbeat", null, true);
+    }
+
     /**
      * App 扫码上报：将 ticket 标记为已扫描（SCANNED），网页端随即展示「已扫描，待确认」
      */
@@ -91,6 +104,87 @@ public final class ApiClient {
         request(context, "POST", "/auth/qr/cancel", body, true);
     }
 
+    /** 当前账号在线登录设备列表（元素含 tokenValue、device、ip、loginAt、current） */
+    public static JSONArray sessions(Context context) throws ApiException, IOException, JSONException {
+        Object data = requestData(context, "GET", "/auth/sessions", null, true);
+        return data instanceof JSONArray ? (JSONArray) data : new JSONArray();
+    }
+
+    /** 将指定会话下线（仅可操作当前账号自己的其他设备，传 SessionVO.tokenValue） */
+    public static void kickSession(Context context, String tokenValue)
+            throws ApiException, IOException, JSONException {
+        JSONObject body = new JSONObject();
+        body.put("tokenValue", tokenValue);
+        requestData(context, "POST", "/auth/sessions/kick", body, true);
+    }
+
+    /**
+     * 下载头像并居中裁剪为圆形 Bitmap（/uploads/** 免登录，无需携带 token）；
+     * avatar 为后端返回的相对路径（如 /uploads/2026/12/xxx.png）或完整 URL
+     */
+    public static Bitmap fetchCircularBitmap(String avatar) throws IOException {
+        String url = avatar.startsWith("http://") || avatar.startsWith("https://")
+                ? avatar : AppConfig.API_BASE_URL + avatar;
+        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        connection.setRequestMethod("GET");
+        connection.setConnectTimeout(TIMEOUT_MS);
+        connection.setReadTimeout(TIMEOUT_MS);
+        connection.setRequestProperty("User-Agent", USER_AGENT);
+        try {
+            int httpCode = connection.getResponseCode();
+            if (httpCode < 200 || httpCode >= 300) {
+                throw new IOException("加载图片失败（HTTP " + httpCode + "）");
+            }
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            try (InputStream stream = connection.getInputStream()) {
+                BitmapFactory.decodeStream(stream, null, bounds);
+            }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                throw new IOException("图片内容无效");
+            }
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inSampleSize = computeSampleSize(Math.min(bounds.outWidth, bounds.outHeight), 256);
+            Bitmap source;
+            try (InputStream stream = connection.getInputStream()) {
+                source = BitmapFactory.decodeStream(stream, null, options);
+            }
+            if (source == null) {
+                throw new IOException("图片解码失败");
+            }
+            return cropCircle(source);
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private static int computeSampleSize(int minSide, int targetSide) {
+        int sampleSize = 1;
+        while (minSide / (sampleSize * 2) >= targetSide) {
+            sampleSize *= 2;
+        }
+        return sampleSize;
+    }
+
+    /** 以短边为直径居中裁剪为圆形，避免头像显示为方形 */
+    private static Bitmap cropCircle(Bitmap source) {
+        int size = Math.min(source.getWidth(), source.getHeight());
+        Bitmap output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(output);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        BitmapShader shader = new BitmapShader(source, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+        Matrix matrix = new Matrix();
+        matrix.setTranslate((size - source.getWidth()) / 2f, (size - source.getHeight()) / 2f);
+        shader.setLocalMatrix(matrix);
+        paint.setShader(shader);
+        float radius = size / 2f;
+        canvas.drawCircle(radius, radius, radius, paint);
+        if (source != output) {
+            source.recycle();
+        }
+        return output;
+    }
+
     /**
      * 统一请求入口：携带登录凭证的请求若遇到 401（登录过期 / 凭证无效），
      * 先用本地 refreshToken 静默换新 token 并自动重试一次（无感刷新）；
@@ -99,9 +193,17 @@ public final class ApiClient {
     private static JSONObject request(Context context, String method, String path,
                                       JSONObject body, boolean withAuth)
             throws ApiException, IOException, JSONException {
+        Object data = requestData(context, method, path, body, withAuth);
+        return data instanceof JSONObject ? (JSONObject) data : null;
+    }
+
+    /** 返回 data 原始节点（JSONObject / JSONArray / null），遇到登录过期时静默刷新重试 */
+    private static Object requestData(Context context, String method, String path,
+                                      JSONObject body, boolean withAuth)
+            throws ApiException, IOException, JSONException {
         String usedToken = withAuth ? SessionManager.get(context).getToken() : "";
         try {
-            return execute(context, method, path, body, withAuth);
+            return executeData(context, method, path, body, withAuth);
         } catch (ApiException e) {
             if (!withAuth || !canRefresh(e)) {
                 throw e;
@@ -109,7 +211,7 @@ public final class ApiClient {
             if (!tryRefresh(context, usedToken)) {
                 throw e;
             }
-            return execute(context, method, path, body, withAuth);
+            return executeData(context, method, path, body, withAuth);
         }
     }
 
@@ -145,13 +247,16 @@ public final class ApiClient {
             try {
                 JSONObject body = new JSONObject();
                 body.put("refreshToken", refreshToken);
-                JSONObject data = execute(context, "POST", "/auth/refresh", body, false);
+                Object result = executeData(context, "POST", "/auth/refresh", body, false);
+                JSONObject data = result instanceof JSONObject ? (JSONObject) result : null;
                 String newToken = data == null ? "" : data.optString("tokenValue", "");
                 if (newToken.isEmpty()) {
                     return false;
                 }
                 String newRefreshToken = data.optString("refreshToken", "");
                 session.updateTokens(newToken, newRefreshToken.isEmpty() ? refreshToken : newRefreshToken);
+                // token 已更换：强制下线 WebSocket 需用新 token 重连，确保服务端能按新 token 推送
+                KickSocketManager.get().reconnect(context.getApplicationContext());
                 return true;
             } catch (Exception e) {
                 return false;
@@ -160,7 +265,7 @@ public final class ApiClient {
     }
 
     /** @param withAuth 是否携带 Authorization: Bearer token */
-    private static JSONObject execute(Context context, String method, String path,
+    private static Object executeData(Context context, String method, String path,
                                       JSONObject body, boolean withAuth)
             throws ApiException, IOException, JSONException {
         SessionManager session = SessionManager.get(context);
@@ -207,7 +312,11 @@ public final class ApiClient {
             int code = json.optInt("code", httpCode);
             String message = json.optString("msg", "请求失败（HTTP " + httpCode + "）");
             if (httpCode >= 200 && httpCode < 300 && code == 200) {
-                return json.optJSONObject("data");
+                Object data = json.opt("data");
+                if (data instanceof JSONObject || data instanceof JSONArray) {
+                    return data;
+                }
+                return null;
             }
             throw new ApiException(code != 0 ? code : httpCode, message);
         } finally {

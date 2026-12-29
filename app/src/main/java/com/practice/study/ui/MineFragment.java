@@ -2,6 +2,8 @@ package com.practice.study.ui;
 
 import android.app.Dialog;
 import android.content.Context;
+import android.content.Intent;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
@@ -10,6 +12,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -29,6 +32,7 @@ import com.journeyapps.barcodescanner.ScanContract;
 import com.journeyapps.barcodescanner.ScanOptions;
 import com.practice.study.MainActivity;
 import com.practice.study.R;
+import com.practice.study.SessionsActivity;
 import com.practice.study.data.SessionManager;
 import com.practice.study.net.ApiClient;
 import com.practice.study.net.ApiException;
@@ -41,7 +45,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * 我的：个人信息、扫一扫（确认网页端登录）、退出登录
+ * 我的：个人信息（含头像）、扫一扫（确认网页端登录）、登录设备管理、退出登录
  * 登录态在后台静默校验：接口返回过期时由 ApiClient 用 refreshToken 自动无感刷新并重试，
  * 只有被顶下线 / 被踢 / 刷新失败等不可恢复场景才会回到登录页
  * 扫码登录流程：扫码 → /auth/qr/scan 上报已扫描（网页端显示「已扫描，待确认」）
@@ -52,14 +56,18 @@ public class MineFragment extends Fragment {
     private SessionManager session;
     private ExecutorService executor;
     private Context appContext;
+    private ImageView ivAvatar;
     private TextView tvAvatar;
     private TextView tvAccount;
     private TextView tvMeta;
     private View rowScan;
+    private View rowDevices;
     private MaterialCardView cardResult;
     private TextView tvResult;
     private MaterialButton btnLogout;
     private Dialog confirmDialog;
+    /** 已加载/正在加载的头像地址，避免重复请求同一张图片 */
+    private String lastLoadedAvatar = "";
 
     private final ActivityResultLauncher<ScanOptions> scanLauncher =
             registerForActivityResult(new ScanContract(), result -> {
@@ -91,19 +99,31 @@ public class MineFragment extends Fragment {
         appContext = requireContext().getApplicationContext();
         session = SessionManager.get(appContext);
         executor = Executors.newSingleThreadExecutor();
+        ivAvatar = view.findViewById(R.id.iv_avatar);
         tvAvatar = view.findViewById(R.id.tv_avatar);
         tvAccount = view.findViewById(R.id.tv_account);
         tvMeta = view.findViewById(R.id.tv_meta);
         rowScan = view.findViewById(R.id.row_scan);
+        rowDevices = view.findViewById(R.id.row_devices);
         cardResult = view.findViewById(R.id.card_result);
         tvResult = view.findViewById(R.id.tv_result);
         btnLogout = view.findViewById(R.id.btn_logout);
 
         rowScan.setOnClickListener(v -> startScan());
+        rowDevices.setOnClickListener(v ->
+                startActivity(new Intent(requireContext(), SessionsActivity.class)));
         btnLogout.setOnClickListener(v -> doLogout());
 
         renderAccount();
-        refreshProfile();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        // 每次回到「我的」都静默刷新资料，及时同步网页端刚修改的昵称 / 头像
+        if (session != null) {
+            refreshProfile();
+        }
     }
 
     // ---------------- 账号展示 ----------------
@@ -121,13 +141,53 @@ public class MineFragment extends Fragment {
         String username = session.getUsername();
         String roleName = session.getRoleName();
         String display = displayName();
-        tvAvatar.setText(display.substring(0, 1).toUpperCase(Locale.getDefault()));
         tvAccount.setText(display);
 
         StringBuilder meta = new StringBuilder();
         meta.append("账号：").append(TextUtils.isEmpty(username) ? "-" : username);
         meta.append(" · 角色：").append(TextUtils.isEmpty(roleName) ? "-" : roleName);
         tvMeta.setText(meta.toString());
+
+        applyAvatar();
+    }
+
+    /** 有头像时后台下载并圆形展示，未设置头像或加载失败时回退为首字母 */
+    private void applyAvatar() {
+        String display = displayName();
+        tvAvatar.setText(display.substring(0, 1).toUpperCase(Locale.getDefault()));
+        String avatar = session.getAvatar();
+        if (TextUtils.isEmpty(avatar)) {
+            lastLoadedAvatar = "";
+            ivAvatar.setVisibility(View.GONE);
+            tvAvatar.setVisibility(View.VISIBLE);
+            return;
+        }
+        if (avatar.equals(lastLoadedAvatar) && ivAvatar.getVisibility() == View.VISIBLE) {
+            return;
+        }
+        lastLoadedAvatar = avatar;
+        executor.execute(() -> {
+            try {
+                Bitmap bitmap = ApiClient.fetchCircularBitmap(avatar);
+                postToUi(() -> {
+                    if (!avatar.equals(session.getAvatar())) {
+                        return;
+                    }
+                    ivAvatar.setImageBitmap(bitmap);
+                    ivAvatar.setVisibility(View.VISIBLE);
+                    tvAvatar.setVisibility(View.GONE);
+                });
+            } catch (Exception ignored) {
+                postToUi(() -> {
+                    if (!avatar.equals(lastLoadedAvatar)) {
+                        return;
+                    }
+                    lastLoadedAvatar = "";
+                    ivAvatar.setVisibility(View.GONE);
+                    tvAvatar.setVisibility(View.VISIBLE);
+                });
+            }
+        });
     }
 
     // ---------------- 扫一扫确认网页端登录 ----------------
@@ -190,12 +250,30 @@ public class MineFragment extends Fragment {
         String username = session.getUsername();
         String roleName = session.getRoleName();
         TextView tvDialogAvatar = content.findViewById(R.id.tv_dialog_avatar);
+        ImageView ivDialogAvatar = content.findViewById(R.id.iv_dialog_avatar);
         TextView tvDialogName = content.findViewById(R.id.tv_dialog_name);
         TextView tvDialogAccount = content.findViewById(R.id.tv_dialog_account);
         tvDialogAvatar.setText(nickname.substring(0, 1).toUpperCase(Locale.getDefault()));
         tvDialogName.setText(nickname);
         tvDialogAccount.setText("账号：" + (TextUtils.isEmpty(username) ? "-" : username)
                 + " · 角色：" + (TextUtils.isEmpty(roleName) ? "-" : roleName));
+        String avatar = session.getAvatar();
+        if (!TextUtils.isEmpty(avatar)) {
+            executor.execute(() -> {
+                try {
+                    Bitmap bitmap = ApiClient.fetchCircularBitmap(avatar);
+                    postToUi(() -> {
+                        if (dialog.isShowing()) {
+                            ivDialogAvatar.setImageBitmap(bitmap);
+                            ivDialogAvatar.setVisibility(View.VISIBLE);
+                            tvDialogAvatar.setVisibility(View.GONE);
+                        }
+                    });
+                } catch (Exception ignored) {
+                    // 加载失败时保留首字母兜底展示
+                }
+            });
+        }
 
         content.findViewById(R.id.btn_qr_confirm).setOnClickListener(v -> {
             dialog.dismiss();
@@ -307,6 +385,7 @@ public class MineFragment extends Fragment {
                             data.optString("nickname", session.getNickname()),
                             data.optString("roleName", session.getRoleName())
                     );
+                    session.saveAvatar(data.optString("avatar", ""));
                 }
                 postToUi(this::renderAccount);
             } catch (ApiException e) {
@@ -357,6 +436,7 @@ public class MineFragment extends Fragment {
 
     private void setActionsEnabled(boolean enabled) {
         rowScan.setEnabled(enabled);
+        rowDevices.setEnabled(enabled);
         btnLogout.setEnabled(enabled);
     }
 

@@ -125,6 +125,7 @@ public class LoginActivity extends AppCompatActivity {
                         user == null ? "" : user.optString("nickname", ""),
                         user == null ? "" : user.optString("roleName", "")
                 );
+                session.saveAvatar(user == null ? "" : user.optString("avatar", ""));
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) {
                         return;

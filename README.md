@@ -35,7 +35,8 @@ Android 开发练习工程，配套 `practice-web` / `springboot-server` 的 App
 - `MainActivity` — 主框架：悬浮胶囊式底部导航（首页 / 模型 / 房间 / 我的）
   - `ui/HomeFragment` — 首页：品牌渐变问候卡 + 快捷入口（模型 / 房间）
   - `ui/PlaceholderFragment` — 模型 / 房间开发中占位页（展示「开发中」，暂不提供 3D 入口）
-  - `ui/MineFragment` — 我的：账号信息、扫一扫、退出登录（进入页面时静默校验登录态，不提供手动刷新按钮）
+  - `ui/MineFragment` — 我的：账号信息（有头像时圆形显示头像，未设置时回退首字母）、扫一扫、登录设备、退出登录（进入页面时静默校验登录态并刷新资料，不提供手动刷新按钮）
+- `SessionsActivity` — 登录设备：展示当前账号所有在线设备（当前设备绿色标签，其余可「下线」），对应 `GET /auth/sessions` 与 `POST /auth/sessions/kick`
 - 登录态无感刷新：
   1. 登录接口（`POST /auth/login`）返回 `refreshToken`（有效期 30 天），App 存在 `SessionManager` 本地
   2. 任意携带 token 的接口返回 401（登录过期 / 凭证无效）时，`ApiClient` 自动调用 `POST /auth/refresh` 静默换新 token 并重试原请求一次，用户无感知
@@ -43,7 +44,7 @@ Android 开发练习工程，配套 `practice-web` / `springboot-server` 的 App
 - 扫码确认流程（入口在「我的」→「扫一扫」，类似支付宝 / 淘宝）：
   1. App 扫码解析 `practice://qr-login?ticket=xxx`
   2. App 调用 `POST /auth/qr/scan` 上报已扫描，网页端显示「已扫描，请在手机上确认」
-  3. App 弹出全屏确认页（展示当前账号与角色），用户点击「确认登录」调用 `POST /auth/qr/confirm`（网页端自动登录）
+  3. App 弹出全屏确认页（展示当前账号头像 / 账号 / 角色），用户点击「确认登录」调用 `POST /auth/qr/confirm`（网页端自动登录）
      或点击「取消登录」调用 `POST /auth/qr/cancel`（网页端显示「已取消登录」并停止轮询）
   4. App 页面同步展示当前扫码状态（已扫描 / 确认中 / 已确认 / 已取消 / 失败）
 - `Scene3DActivity` — 3D 操作页（固定竖屏占位；入口已暂时下线，模型 / 房间只展示「开发中」）
