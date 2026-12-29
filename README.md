@@ -22,9 +22,10 @@ Android 开发练习工程，配套 `practice-web` / `springboot-server` 的 App
 
 ## 屏幕方向
 
-- 默认全部竖屏：`LoginActivity` / `RegisterActivity` / `MainActivity` 均在 Manifest 中锁定 `android:screenOrientation="portrait"`
-- 仅 3D 操作页允许横屏：`Scene3DActivity` 设置 `android:screenOrientation="sensorLandscape"`，从模型 / 房间页的「进入 3D 演示（横屏）」进入，返回后自动回到竖屏
-- 后续 3D 渲染 / 交互逻辑统一放在 `Scene3DActivity` 中
+- 横屏已全面禁用，所有页面固定竖屏：
+  - `LoginActivity` / `RegisterActivity` / `MainActivity` / `Scene3DActivity` 均锁定 `android:screenOrientation="portrait"`
+  - 扫码页（`com.journeyapps.barcodescanner.CaptureActivity`）在 Manifest 中覆盖为 `portrait`，避免扫码时横屏
+- 后续如需 3D 操作页横屏，只需将对应 Activity 的 `screenOrientation` 改为 `sensorLandscape`（目前 `Scene3DActivity` 为竖屏占位）
 
 ## 功能结构
 
@@ -34,7 +35,7 @@ Android 开发练习工程，配套 `practice-web` / `springboot-server` 的 App
   - `ui/HomeFragment` — 首页：扫一扫确认网页端登录（解析 `practice://qr-login?ticket=xxx` → `POST /auth/qr/confirm`）
   - `ui/PlaceholderFragment` — 模型 / 房间占位页（含 3D 演示入口）
   - `ui/MineFragment` — 我的：账号信息（`GET /auth/profile`）、刷新登录状态、退出登录
-- `Scene3DActivity` — 3D 操作页（唯一可横屏页面）
+- `Scene3DActivity` — 3D 操作页（当前固定竖屏占位）
 - `AppConfig` — 应用配置（后端地址 `API_BASE_URL`）
 - `data/SessionManager` — 本地 token / 用户信息
 - `net/ApiClient` — 接口封装，统一处理 `{ code, msg, data }`

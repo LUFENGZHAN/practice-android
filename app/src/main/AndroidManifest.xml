@@ -41,11 +41,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- 仅 3D 操作页允许横屏，其余页面固定竖屏 -->
+        <!-- 横屏暂时全面禁用：所有页面（含后续 3D 操作页）固定竖屏 -->
         <activity
             android:name=".Scene3DActivity"
             android:exported="false"
-            android:screenOrientation="sensorLandscape" />
+            android:screenOrientation="portrait" />
+        <!-- 扫码页（zxing 库提供）强制锁定竖屏，避免扫码时横屏 -->
+        <activity
+            android:name="com.journeyapps.barcodescanner.CaptureActivity"
+            android:screenOrientation="portrait"
+            tools:replace="android:screenOrientation" />
     </application>
 
 </manifest>

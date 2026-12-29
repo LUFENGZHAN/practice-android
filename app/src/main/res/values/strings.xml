@@ -41,10 +41,10 @@
     <!-- 我的 -->
     <string name="mine_title">我的</string>
 
-    <!-- 3D 操作页（横屏） -->
-    <string name="placeholder_open_3d">进入 3D 演示（横屏）</string>
+    <!-- 3D 操作页 -->
+    <string name="placeholder_open_3d">进入 3D 演示</string>
     <string name="scene3d_title">3D 操作区</string>
-    <string name="scene3d_hint">3D 操作页允许横屏，返回后自动恢复竖屏</string>
+    <string name="scene3d_hint">横屏功能已全面禁用，当前页面固定竖屏；后续 3D 操作需要横屏时再单独放开</string>
     <string name="scene3d_back">返回</string>
 
     <!-- 扫码相关 -->

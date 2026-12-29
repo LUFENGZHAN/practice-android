@@ -11,8 +11,7 @@ import androidx.core.view.WindowInsetsCompat;
 import com.google.android.material.button.MaterialButton;
 
 /**
- * 3D 操作页：唯一允许横屏的页面（android:screenOrientation="sensorLandscape"），
- * 退出后回到竖屏页面。后续 3D 场景渲染 / 交互逻辑放在这里。
+ * 3D 操作页：目前横屏已全面禁用，本页同样固定竖屏；后续需要横屏时再在 Manifest 中单独放开
  */
 public class Scene3DActivity extends AppCompatActivity {
 
