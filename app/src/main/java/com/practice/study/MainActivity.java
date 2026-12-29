@@ -1,4 +1,4 @@
-package com.example.study;
+package com.practice.study;
 
 import android.os.Bundle;
 

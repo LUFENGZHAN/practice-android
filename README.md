@@ -4,7 +4,7 @@ Android 开发练习工程，基于 Android Studio Empty Views Activity 模板�
 
 ## 基本信息
 
-- 包名：`com.example.study`
+- 包名：`com.practice.study`
 - 语言：Java 11
 - Gradle 9.6.0 / AGP 9.4.1
 - minSdk 29 / targetSdk 37
