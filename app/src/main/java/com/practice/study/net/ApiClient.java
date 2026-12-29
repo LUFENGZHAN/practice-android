@@ -60,13 +60,33 @@ public final class ApiClient {
     }
 
     /**
-     * App 扫码后确认网页端登录：需携带 App 当前登录 token，ticket 来自网页登录二维码
+     * App 扫码上报：将 ticket 标记为已扫描（SCANNED），网页端随即展示「已扫描，待确认」
+     */
+    public static void reportQrScanned(Context context, String ticket)
+            throws ApiException, IOException, JSONException {
+        JSONObject body = new JSONObject();
+        body.put("ticket", ticket);
+        request(context, "POST", "/auth/qr/scan", body, true);
+    }
+
+    /**
+     * App 确认登录网页端：需携带 App 当前登录 token，ticket 来自网页登录二维码
      */
     public static void confirmQrLogin(Context context, String ticket)
             throws ApiException, IOException, JSONException {
         JSONObject body = new JSONObject();
         body.put("ticket", ticket);
         request(context, "POST", "/auth/qr/confirm", body, true);
+    }
+
+    /**
+     * App 取消登录网页端：本次扫码登录作废，网页端展示「已取消登录」
+     */
+    public static void cancelQrLogin(Context context, String ticket)
+            throws ApiException, IOException, JSONException {
+        JSONObject body = new JSONObject();
+        body.put("ticket", ticket);
+        request(context, "POST", "/auth/qr/cancel", body, true);
     }
 
     /** @param withAuth 是否携带 Authorization: Bearer token */

@@ -17,7 +17,7 @@ import com.practice.study.ui.MineFragment;
 import com.practice.study.ui.PlaceholderFragment;
 
 /**
- * 主框架：底部导航（首页 / 模型 / 房间 / 我的）承载各功能页
+ * 主框架：悬浮胶囊式底部导航（首页 / 模型 / 房间 / 我的）承载各功能页
  */
 public class MainActivity extends AppCompatActivity {
 
@@ -26,6 +26,7 @@ public class MainActivity extends AppCompatActivity {
     private static final String TAG_ROOM = "room";
     private static final String TAG_MINE = "mine";
 
+    private BottomNavigationView bottomNav;
     private String currentTag;
 
     @Override
@@ -34,13 +35,20 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
         applyInsets();
 
-        BottomNavigationView bottomNav = findViewById(R.id.bottom_nav);
+        bottomNav = findViewById(R.id.bottom_nav);
         bottomNav.setOnItemSelectedListener(item -> {
             switchTo(item.getItemId());
             return true;
         });
         if (savedInstanceState == null) {
             bottomNav.setSelectedItemId(R.id.nav_home);
+        }
+    }
+
+    /** 供 Fragment 内部切换底部 Tab（如首页快捷入口跳转模型 / 房间） */
+    public void selectTab(int itemId) {
+        if (bottomNav != null) {
+            bottomNav.setSelectedItemId(itemId);
         }
     }
 

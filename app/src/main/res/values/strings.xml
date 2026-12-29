@@ -1,9 +1,12 @@
 <resources>
     <string name="app_name">study</string>
 
+    <!-- 通用 -->
+    <string name="brand_logo">P</string>
+
     <!-- 登录页 -->
     <string name="login_title">Practice 登录</string>
-    <string name="login_subtitle">登录后可在 App 内扫码，确认网页端登录</string>
+    <string name="login_subtitle">登录后可扫码确认网页端登录</string>
     <string name="hint_username">账号</string>
     <string name="hint_password">密码</string>
     <string name="hint_nickname">昵称（选填）</string>
@@ -26,11 +29,13 @@
     <string name="nav_mine">我的</string>
 
     <!-- 首页 -->
-    <string name="home_title">首页</string>
-    <string name="home_subtitle">扫码确认网页端登录</string>
-    <string name="home_confirming">扫描成功，正在确认登录…</string>
-    <string name="home_confirm_success">已确认登录，网页端将自动进入后台</string>
-    <string name="home_confirm_failed">确认失败：%1$s</string>
+    <string name="home_greeting">你好，%1$s</string>
+    <string name="home_welcome">欢迎回到 Practice</string>
+    <string name="home_quick_title">快捷入口</string>
+    <string name="home_model_desc">浏览与管理 3D 模型</string>
+    <string name="home_room_desc">加入或创建互动房间</string>
+    <string name="home_scan_tip_title">扫码登录网页端</string>
+    <string name="home_scan_tip_desc">在电脑端登录页选择「扫码登录」，打开 App 底部「我的」→「扫一扫」，扫描后在手机上确认即可完成网页端登录。</string>
 
     <!-- 模型 / 房间 -->
     <string name="model_title">模型</string>
@@ -40,20 +45,32 @@
 
     <!-- 我的 -->
     <string name="mine_title">我的</string>
+    <string name="mine_section_tools">常用功能</string>
+    <string name="mine_scan_title">扫一扫</string>
+    <string name="mine_scan_subtitle">扫描网页端登录二维码</string>
+    <string name="mine_refresh_title">刷新登录状态</string>
+    <string name="mine_refresh_subtitle">校验当前登录是否有效</string>
+    <string name="main_logout">退出登录</string>
+
+    <!-- 扫码确认 -->
+    <string name="qr_confirm_title">确认登录网页端</string>
+    <string name="qr_confirm_message">账号：%1$s（%2$s）\n\n确认后，网页端将使用该账号登录。</string>
+    <string name="qr_confirm_ok">确认登录</string>
+    <string name="qr_confirm_cancel">取消登录</string>
+    <string name="qr_scan_prompt">对准网页登录二维码</string>
+    <string name="qr_status_scanning">正在确认二维码…</string>
+    <string name="qr_status_scanned">已扫描，请在弹窗中确认登录</string>
+    <string name="qr_status_confirming">正在确认登录…</string>
+    <string name="qr_status_confirmed">已确认登录，网页端将自动进入后台</string>
+    <string name="qr_status_canceled">已取消登录，本次扫码登录已作废</string>
+    <string name="qr_status_failed">操作失败：%1$s</string>
+    <string name="qr_status_invalid">不是有效的登录二维码</string>
 
     <!-- 3D 操作页 -->
     <string name="placeholder_open_3d">进入 3D 演示</string>
     <string name="scene3d_title">3D 操作区</string>
     <string name="scene3d_hint">横屏功能已全面禁用，当前页面固定竖屏；后续 3D 操作需要横屏时再单独放开</string>
     <string name="scene3d_back">返回</string>
-
-    <!-- 扫码相关 -->
-    <string name="main_scan">扫一扫，确认网页登录</string>
-    <string name="main_scan_tip">在电脑端登录页选择「扫码登录」，用本 App 扫描二维码并确认后，电脑端将自动进入后台。</string>
-    <string name="main_refresh">刷新登录状态</string>
-    <string name="main_logout">退出登录</string>
-    <string name="main_scan_prompt">对准网页登录二维码</string>
-    <string name="main_result_placeholder">扫码结果会显示在这里</string>
 
     <!-- 提示文案 -->
     <string name="toast_login_success">登录成功</string>
@@ -62,9 +79,8 @@
     <string name="toast_username_invalid">账号需为 3-32 位字母、数字或下划线</string>
     <string name="toast_password_invalid">密码长度需为 6-32 位</string>
     <string name="toast_password_mismatch">两次输入的密码不一致</string>
-    <string name="toast_network_error">网络异常，请检查服务器地址和网络</string>
+    <string name="toast_network_error">网络异常，请检查网络后重试</string>
     <string name="toast_scan_canceled">已取消扫描</string>
-    <string name="toast_invalid_qr">这不是有效的登录二维码</string>
     <string name="toast_confirm_success">已确认登录</string>
     <string name="toast_status_ok">登录状态正常</string>
 </resources>

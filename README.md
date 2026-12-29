@@ -12,6 +12,7 @@ Android 开发练习工程，配套 `practice-web` / `springboot-server` 的 App
 - 依赖管理：`gradle/libs.versions.toml`
 - 扫码：`com.journeyapps:zxing-android-embedded:4.3.0` + `com.google.zxing:core:3.5.3`
 - 网络：`HttpURLConnection` + `org.json`（无额外网络库）
+- 主题：Material3 固定浅色（品牌蓝 `#3D6BFF` + 柔和灰底 `#F5F7FB`），底部为悬浮胶囊式导航
 
 ## 后端地址
 
@@ -31,10 +32,16 @@ Android 开发练习工程，配套 `practice-web` / `springboot-server` 的 App
 
 - `LoginActivity` — 账号密码登录（`POST /auth/login`），可跳转注册页
 - `RegisterActivity` — 自助注册（`POST /auth/register`），成功后返回登录页并回填账号
-- `MainActivity` — 底部导航容器
-  - `ui/HomeFragment` — 首页：扫一扫确认网页端登录（解析 `practice://qr-login?ticket=xxx` → `POST /auth/qr/confirm`）
+- `MainActivity` — 主框架：悬浮胶囊式底部导航（首页 / 模型 / 房间 / 我的）
+  - `ui/HomeFragment` — 首页：品牌渐变问候卡 + 快捷入口（模型 / 房间）+ 扫码登录指引
   - `ui/PlaceholderFragment` — 模型 / 房间占位页（含 3D 演示入口）
-  - `ui/MineFragment` — 我的：账号信息（`GET /auth/profile`）、刷新登录状态、退出登录
+  - `ui/MineFragment` — 我的：账号信息（`GET /auth/profile`）、扫一扫、刷新登录状态、退出登录
+- 扫码确认流程（入口在「我的」→「扫一扫」，类似支付宝 / 淘宝）：
+  1. App 扫码解析 `practice://qr-login?ticket=xxx`
+  2. App 调用 `POST /auth/qr/scan` 上报已扫描，网页端显示「已扫描，请在手机上确认」
+  3. App 弹出确认框，用户点击「确认登录」调用 `POST /auth/qr/confirm`（网页端自动登录）
+     或点击「取消登录」调用 `POST /auth/qr/cancel`（网页端显示「已取消登录」并停止轮询）
+  4. App 页面同步展示当前扫码状态（已扫描 / 确认中 / 已确认 / 已取消 / 失败）
 - `Scene3DActivity` — 3D 操作页（当前固定竖屏占位）
 - `AppConfig` — 应用配置（后端地址 `API_BASE_URL`）
 - `data/SessionManager` — 本地 token / 用户信息

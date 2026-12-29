@@ -1,51 +1,28 @@
 package com.practice.study.ui;
 
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
-import android.widget.Toast;
 
-import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
-import com.google.android.material.button.MaterialButton;
-import com.google.zxing.BarcodeFormat;
-import com.journeyapps.barcodescanner.ScanContract;
-import com.journeyapps.barcodescanner.ScanOptions;
 import com.practice.study.MainActivity;
 import com.practice.study.R;
-import com.practice.study.net.ApiClient;
-import com.practice.study.net.ApiException;
-import com.practice.study.util.QrTicketUtils;
-
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import com.practice.study.data.SessionManager;
 
 /**
- * 首页：扫码确认网页端登录
- * 流程：Web 端生成二维码（practice://qr-login?ticket=xxx）→ App 扫码解析 ticket
- * → 携带 App 自身 token 调用 /auth/qr/confirm → Web 端轮询到 CONFIRMED 后自动登录
+ * 首页：品牌问候卡 + 快捷入口（模型 / 房间）+ 扫码登录指引
+ * 扫码确认网页端登录的入口放在「我的」页（类似支付宝 / 淘宝的扫一扫）
  */
 public class HomeFragment extends Fragment {
 
-    private MaterialButton btnScan;
-    private TextView tvResult;
-    private ExecutorService executor;
-
-    private final ActivityResultLauncher<ScanOptions> scanLauncher =
-            registerForActivityResult(new ScanContract(), result -> {
-                if (result == null || result.getContents() == null) {
-                    if (tvResult != null) {
-                        tvResult.setText(R.string.toast_scan_canceled);
-                    }
-                    return;
-                }
-                handleScanResult(result.getContents());
-            });
+    private TextView tvGreeting;
+    private TextView tvRoleChip;
 
     @Nullable
     @Override
@@ -57,82 +34,36 @@ public class HomeFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        executor = Executors.newSingleThreadExecutor();
-        btnScan = view.findViewById(R.id.btn_scan);
-        tvResult = view.findViewById(R.id.tv_result);
-        btnScan.setOnClickListener(v -> startScan());
-    }
+        tvGreeting = view.findViewById(R.id.tv_greeting);
+        tvRoleChip = view.findViewById(R.id.tv_role_chip);
 
-    private void startScan() {
-        ScanOptions options = new ScanOptions();
-        options.setDesiredBarcodeFormats(BarcodeFormat.QR_CODE.toString());
-        options.setPrompt(getString(R.string.main_scan_prompt));
-        options.setBeepEnabled(false);
-        options.setOrientationLocked(true);
-        scanLauncher.launch(options);
-    }
-
-    private void handleScanResult(String content) {
-        String ticket = QrTicketUtils.extractTicket(content);
-        if (ticket == null) {
-            tvResult.setText(getString(R.string.toast_invalid_qr) + "：\n" + content);
-            Toast.makeText(requireContext(), R.string.toast_invalid_qr, Toast.LENGTH_SHORT).show();
-            return;
-        }
-        tvResult.setText(R.string.home_confirming);
-        btnScan.setEnabled(false);
-        executor.execute(() -> {
-            try {
-                ApiClient.confirmQrLogin(requireContext(), ticket);
-                postToUi(() -> {
-                    btnScan.setEnabled(true);
-                    tvResult.setText(R.string.home_confirm_success);
-                    Toast.makeText(requireContext(), R.string.toast_confirm_success, Toast.LENGTH_SHORT).show();
-                });
-            } catch (ApiException e) {
-                postToUi(() -> {
-                    btnScan.setEnabled(true);
-                    if (e.isUnauthorized()) {
-                        Toast.makeText(requireContext(), e.getMessage(), Toast.LENGTH_LONG).show();
-                        handleSessionInvalid();
-                    } else {
-                        tvResult.setText(getString(R.string.home_confirm_failed, e.getMessage()));
-                        Toast.makeText(requireContext(), e.getMessage(), Toast.LENGTH_LONG).show();
-                    }
-                });
-            } catch (Exception e) {
-                postToUi(() -> {
-                    btnScan.setEnabled(true);
-                    tvResult.setText(R.string.toast_network_error);
-                    Toast.makeText(requireContext(), R.string.toast_network_error, Toast.LENGTH_SHORT).show();
-                });
-            }
-        });
-    }
-
-    private void handleSessionInvalid() {
-        if (isAdded() && getActivity() instanceof MainActivity) {
-            ((MainActivity) getActivity()).handleSessionInvalid();
-        }
-    }
-
-    private void postToUi(Runnable action) {
-        if (!isAdded()) {
-            return;
-        }
-        requireActivity().runOnUiThread(() -> {
-            if (!isAdded() || isRemoving() || requireActivity().isFinishing()) {
-                return;
-            }
-            action.run();
-        });
+        view.findViewById(R.id.card_model).setOnClickListener(v -> openTab(R.id.nav_model));
+        view.findViewById(R.id.card_room).setOnClickListener(v -> openTab(R.id.nav_room));
+        renderHeader();
     }
 
     @Override
-    public void onDestroyView() {
-        super.onDestroyView();
-        if (executor != null) {
-            executor.shutdownNow();
+    public void onResume() {
+        super.onResume();
+        renderHeader();
+    }
+
+    private void renderHeader() {
+        if (getContext() == null) {
+            return;
+        }
+        SessionManager session = SessionManager.get(requireContext());
+        String nickname = session.getNickname();
+        String username = session.getUsername();
+        String display = TextUtils.isEmpty(nickname) ? (TextUtils.isEmpty(username) ? "朋友" : username) : nickname;
+        tvGreeting.setText(getString(R.string.home_greeting, display));
+        String roleName = session.getRoleName();
+        tvRoleChip.setText(TextUtils.isEmpty(roleName) ? "普通用户" : roleName);
+    }
+
+    private void openTab(int itemId) {
+        if (isAdded() && getActivity() instanceof MainActivity) {
+            ((MainActivity) getActivity()).selectTab(itemId);
         }
     }
 }
