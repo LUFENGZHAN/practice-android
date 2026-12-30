@@ -1,4 +1,4 @@
-package com.practice.study;
+package com.practice.study.ui.login;
 
 import android.content.Intent;
 import android.os.Bundle;
@@ -12,14 +12,15 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
-import com.practice.study.net.ApiClient;
-import com.practice.study.net.ApiException;
+import com.practice.study.R;
+import com.practice.study.network.ApiClient;
+import com.practice.study.network.ApiException;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * 注册页：调用 /auth/register 创建普通用户账号，成功后返回登录页并回填账号
+ * 注册页：调用 /api/app/auth/register 创建普通用户账号，成功后返回登录页并回填账号
  */
 public class RegisterActivity extends AppCompatActivity {
 

@@ -1,4 +1,4 @@
-package com.practice.study.net;
+package com.practice.study.network;
 
 import android.content.Context;
 import android.content.Intent;
@@ -6,10 +6,10 @@ import android.os.Handler;
 import android.os.Looper;
 import android.widget.Toast;
 
-import com.practice.study.AppConfig;
-import com.practice.study.LoginActivity;
-import com.practice.study.R;
+import com.practice.study.common.AppConfig;
 import com.practice.study.data.SessionManager;
+import com.practice.study.ui.login.LoginActivity;
+import com.practice.study.R;
 
 import org.java_websocket.client.WebSocketClient;
 import org.java_websocket.handshake.ServerHandshake;
@@ -37,7 +37,7 @@ public final class KickSocketManager {
 
     private static final long RECONNECT_DELAY_MS = 3000;
     private static final long HEARTBEAT_INTERVAL_SECONDS = 25;
-    /** 与网页端一致：定时调用 /auth/heartbeat，鉴权失效时退出登录（WebSocket 断连 / 后台休眠时的保底） */
+    /** 与网页端一致：定时调用 /api/app/auth/heartbeat，鉴权失效时退出登录（WebSocket 断连 / 后台休眠时的保底） */
     private static final long SESSION_CHECK_INTERVAL_SECONDS = 10;
     private static final long CONNECT_TIMEOUT_SECONDS = 10;
 
@@ -57,7 +57,21 @@ public final class KickSocketManager {
 
     private volatile Context appContext;
     private volatile boolean stopped = true;
+    /** 系统默认网络是否可用（由全局 NetworkMonitor 维护） */
+    private volatile boolean networkAvailable = true;
     private boolean reconnectScheduled;
+
+    /** 延迟重连任务：断网时会被移除，网络恢复后由 onNetworkAvailable 立即重连 */
+    private final Runnable reconnectTask = () -> {
+        synchronized (lock) {
+            reconnectScheduled = false;
+            if (stopped || appContext == null || !networkAvailable) {
+                return;
+            }
+        }
+        // connect 只投递到后台线程，主线程不做网络操作
+        connect(appContext);
+    };
 
     private KickSocketManager() {
     }
@@ -98,6 +112,39 @@ public final class KickSocketManager {
         }
         mainHandler.removeCallbacksAndMessages(null);
         wsExecutor.execute(this::doStop);
+    }
+
+    /** 全局网络监控：网络恢复 / 切网后废弃旧连接并按当前 token 立即重建，不等重试定时器 */
+    public void onNetworkAvailable() {
+        synchronized (lock) {
+            networkAvailable = true;
+        }
+        mainHandler.removeCallbacks(reconnectTask);
+        wsExecutor.execute(() -> {
+            Context ctx = appContext;
+            synchronized (lock) {
+                reconnectScheduled = false;
+            }
+            if (stopped || ctx == null || !SessionManager.get(ctx).isLoggedIn()) {
+                return;
+            }
+            // 旧 socket 可能绑定在原网络已成僵尸连接：主动关闭后立即重建
+            closeClient();
+            doConnect(ctx);
+        });
+    }
+
+    /** 全局网络监控：网络断开时停止重连并清理连接，恢复后由 onNetworkAvailable 触发重建 */
+    public void onNetworkLost() {
+        synchronized (lock) {
+            networkAvailable = false;
+            reconnectScheduled = false;
+        }
+        mainHandler.removeCallbacks(reconnectTask);
+        wsExecutor.execute(() -> {
+            stopHeartbeat();
+            closeClient();
+        });
     }
 
     // ---------------- WebSocket 生命周期（均在 wsExecutor 线程执行） ----------------
@@ -198,23 +245,14 @@ public final class KickSocketManager {
     }
 
     private void scheduleReconnect() {
-        Context ctx = appContext;
         synchronized (lock) {
-            if (stopped || reconnectScheduled || ctx == null) {
+            if (stopped || reconnectScheduled || appContext == null || !networkAvailable) {
                 return;
             }
             reconnectScheduled = true;
         }
-        mainHandler.postDelayed(() -> {
-            synchronized (lock) {
-                reconnectScheduled = false;
-                if (stopped || appContext == null) {
-                    return;
-                }
-            }
-            // connect 只投递到后台线程，主线程不做网络操作
-            connect(ctx);
-        }, RECONNECT_DELAY_MS);
+        mainHandler.removeCallbacks(reconnectTask);
+        mainHandler.postDelayed(reconnectTask, RECONNECT_DELAY_MS);
     }
 
     // ---------------- 心跳与前台保底校验 ----------------
@@ -263,7 +301,7 @@ public final class KickSocketManager {
         }
     }
 
-    /** 调用 /auth/heartbeat：401（被踢下线 / 过期且刷新失败 / 禁用等）时清理登录态并回登录页 */
+    /** 调用 /api/app/auth/heartbeat：401（被踢下线 / 过期且刷新失败 / 禁用等）时清理登录态并回登录页 */
     private void syncSession() {
         Context context = appContext;
         if (stopped || context == null || !SessionManager.get(context).isLoggedIn()) {
@@ -328,15 +366,11 @@ public final class KickSocketManager {
     }
 
     private static String buildUrl(String token) throws Exception {
-        String base = AppConfig.API_BASE_URL.replaceAll("/+$", "");
-        String wsBase;
-        if (base.startsWith("https://")) {
-            wsBase = "wss://" + base.substring("https://".length());
-        } else if (base.startsWith("http://")) {
-            wsBase = "ws://" + base.substring("http://".length());
-        } else {
-            wsBase = base;
-        }
-        return wsBase + "/ws?token=" + URLEncoder.encode(token, StandardCharsets.UTF_8.name());
+        // API_BASE_URL 只配置服务地址（如 http://host），WebSocket 固定走站点根路径 /ws
+        URI base = URI.create(AppConfig.API_BASE_URL);
+        String scheme = "https".equalsIgnoreCase(base.getScheme()) ? "wss" : "ws";
+        int port = base.getPort();
+        String authority = port > 0 ? base.getHost() + ":" + port : base.getHost();
+        return scheme + "://" + authority + "/ws?token=" + URLEncoder.encode(token, StandardCharsets.UTF_8.name());
     }
 }

@@ -34,7 +34,7 @@
                 android:background="@drawable/bg_icon_circle"
                 android:contentDescription="@null"
                 android:padding="16dp"
-                android:src="@drawable/ic_room"
+                android:src="@drawable/ic_contacts"
                 app:tint="@color/brand_primary" />
 
             <TextView

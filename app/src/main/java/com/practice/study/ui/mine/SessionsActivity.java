@@ -1,4 +1,4 @@
-package com.practice.study;
+package com.practice.study.ui.mine;
 
 import android.content.Intent;
 import android.os.Bundle;
@@ -17,10 +17,12 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.practice.study.R;
 import com.practice.study.data.SessionManager;
-import com.practice.study.net.ApiClient;
-import com.practice.study.net.ApiException;
-import com.practice.study.net.KickSocketManager;
+import com.practice.study.network.ApiClient;
+import com.practice.study.network.ApiException;
+import com.practice.study.network.KickSocketManager;
+import com.practice.study.ui.login.LoginActivity;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -30,7 +32,7 @@ import java.util.concurrent.Executors;
 
 /**
  * 登录设备：展示当前账号所有在线设备（当前设备带标识），并可将其他设备下线
- * 对应后端 GET /auth/sessions、POST /auth/sessions/kick
+ * 对应后端 GET /api/app/auth/sessions、POST /api/app/auth/sessions/kick
  */
 public class SessionsActivity extends AppCompatActivity {
 

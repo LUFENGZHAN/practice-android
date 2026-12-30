@@ -61,7 +61,7 @@
             android:textSize="16sp"
             android:textStyle="bold" />
 
-        <!-- 快捷入口：模型 / 房间（预留阴影空间，避免父容器裁剪卡片阴影） -->
+        <!-- 快捷入口：发现 / 通讯录（预留阴影空间，避免父容器裁剪卡片阴影） -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -74,7 +74,7 @@
             android:paddingBottom="8dp">
 
             <com.google.android.material.card.MaterialCardView
-                android:id="@+id/card_model"
+                android:id="@+id/card_discover"
                 style="@style/Widget.Material3.CardView.Elevated"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -97,16 +97,16 @@
                         android:layout_width="40dp"
                         android:layout_height="40dp"
                         android:background="@drawable/bg_icon_circle"
-                        android:contentDescription="@string/model_title"
+                        android:contentDescription="@string/discover_title"
                         android:padding="8dp"
-                        android:src="@drawable/ic_model"
+                        android:src="@drawable/ic_discover"
                         app:tint="@color/brand_primary" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:text="@string/model_title"
+                        android:text="@string/discover_title"
                         android:textColor="@color/text_primary"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -115,14 +115,14 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="@string/home_model_desc"
+                        android:text="@string/home_discover_desc"
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.card.MaterialCardView
-                android:id="@+id/card_room"
+                android:id="@+id/card_contacts"
                 style="@style/Widget.Material3.CardView.Elevated"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -146,16 +146,16 @@
                         android:layout_height="40dp"
                         android:background="@drawable/bg_icon_circle"
                         android:backgroundTint="@color/icon_bg_mint"
-                        android:contentDescription="@string/room_title"
+                        android:contentDescription="@string/contacts_title"
                         android:padding="8dp"
-                        android:src="@drawable/ic_room"
+                        android:src="@drawable/ic_contacts"
                         app:tint="@color/brand_teal" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:text="@string/room_title"
+                        android:text="@string/contacts_title"
                         android:textColor="@color/text_primary"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -164,7 +164,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="@string/home_room_desc"
+                        android:text="@string/home_contacts_desc"
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp" />
                 </LinearLayout>

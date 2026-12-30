@@ -1,4 +1,4 @@
-package com.practice.study;
+package com.practice.study.ui.main;
 
 import android.content.Intent;
 import android.os.Bundle;
@@ -11,20 +11,23 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 
 import com.google.android.material.bottomnavigation.BottomNavigationView;
+import com.practice.study.R;
 import com.practice.study.data.SessionManager;
-import com.practice.study.net.KickSocketManager;
-import com.practice.study.ui.HomeFragment;
-import com.practice.study.ui.MineFragment;
-import com.practice.study.ui.PlaceholderFragment;
+import com.practice.study.network.KickSocketManager;
+import com.practice.study.ui.contacts.ContactsFragment;
+import com.practice.study.ui.discover.DiscoverFragment;
+import com.practice.study.ui.home.HomeFragment;
+import com.practice.study.ui.login.LoginActivity;
+import com.practice.study.ui.mine.MineFragment;
 
 /**
- * 主框架：悬浮胶囊式底部导航（首页 / 模型 / 房间 / 我的）承载各功能页
+ * 主框架：悬浮胶囊式底部导航（首页 / 发现 / 通讯录 / 我的）承载各功能页
  */
 public class MainActivity extends AppCompatActivity {
 
     private static final String TAG_HOME = "home";
-    private static final String TAG_MODEL = "model";
-    private static final String TAG_ROOM = "room";
+    private static final String TAG_DISCOVER = "discover";
+    private static final String TAG_CONTACTS = "contacts";
     private static final String TAG_MINE = "mine";
 
     private BottomNavigationView bottomNav;
@@ -59,7 +62,7 @@ public class MainActivity extends AppCompatActivity {
         KickSocketManager.get().connect(getApplicationContext());
     }
 
-    /** 供 Fragment 内部切换底部 Tab（如首页快捷入口跳转模型 / 房间） */
+    /** 供 Fragment 内部切换底部 Tab（如首页快捷入口跳转发现 / 通讯录） */
     public void selectTab(int itemId) {
         if (bottomNav != null) {
             bottomNav.setSelectedItemId(itemId);
@@ -69,14 +72,12 @@ public class MainActivity extends AppCompatActivity {
     private void switchTo(int itemId) {
         String tag;
         Fragment fragment;
-        if (itemId == R.id.nav_model) {
-            tag = TAG_MODEL;
-            fragment = PlaceholderFragment.newInstance(
-                    getString(R.string.model_title), getString(R.string.model_placeholder), R.drawable.ic_model);
-        } else if (itemId == R.id.nav_room) {
-            tag = TAG_ROOM;
-            fragment = PlaceholderFragment.newInstance(
-                    getString(R.string.room_title), getString(R.string.room_placeholder), R.drawable.ic_room);
+        if (itemId == R.id.nav_discover) {
+            tag = TAG_DISCOVER;
+            fragment = new DiscoverFragment();
+        } else if (itemId == R.id.nav_contacts) {
+            tag = TAG_CONTACTS;
+            fragment = new ContactsFragment();
         } else if (itemId == R.id.nav_mine) {
             tag = TAG_MINE;
             fragment = new MineFragment();

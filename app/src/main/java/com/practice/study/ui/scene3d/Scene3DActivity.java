@@ -1,4 +1,4 @@
-package com.practice.study;
+package com.practice.study.ui.scene3d;
 
 import android.os.Bundle;
 import android.view.View;
@@ -9,6 +9,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.button.MaterialButton;
+import com.practice.study.R;
 
 /**
  * 3D 操作页：目前横屏已全面禁用，本页同样固定竖屏；后续需要横屏时再在 Manifest 中单独放开

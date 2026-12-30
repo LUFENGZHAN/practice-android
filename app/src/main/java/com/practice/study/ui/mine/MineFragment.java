@@ -1,4 +1,4 @@
-package com.practice.study.ui;
+package com.practice.study.ui.mine;
 
 import android.app.Dialog;
 import android.content.Context;
@@ -30,13 +30,12 @@ import com.google.android.material.card.MaterialCardView;
 import com.google.zxing.BarcodeFormat;
 import com.journeyapps.barcodescanner.ScanContract;
 import com.journeyapps.barcodescanner.ScanOptions;
-import com.practice.study.MainActivity;
 import com.practice.study.R;
-import com.practice.study.SessionsActivity;
+import com.practice.study.common.utils.QrTicketUtils;
 import com.practice.study.data.SessionManager;
-import com.practice.study.net.ApiClient;
-import com.practice.study.net.ApiException;
-import com.practice.study.util.QrTicketUtils;
+import com.practice.study.network.ApiClient;
+import com.practice.study.network.ApiException;
+import com.practice.study.ui.main.MainActivity;
 
 import org.json.JSONObject;
 
@@ -48,8 +47,8 @@ import java.util.concurrent.Executors;
  * 我的：个人信息（含头像）、扫一扫（确认网页端登录）、登录设备管理、退出登录
  * 登录态在后台静默校验：接口返回过期时由 ApiClient 用 refreshToken 自动无感刷新并重试，
  * 只有被顶下线 / 被踢 / 刷新失败等不可恢复场景才会回到登录页
- * 扫码登录流程：扫码 → /auth/qr/scan 上报已扫描（网页端显示「已扫描，待确认」）
- * → 全屏确认页「确认登录 / 取消登录」→ /auth/qr/confirm（网页端自动登录）或 /auth/qr/cancel（网页端提示已取消）
+ * 扫码登录流程：扫码 → /api/app/auth/qr/scan 上报已扫描（网页端显示「已扫描，待确认」）
+ * → 全屏确认页「确认登录 / 取消登录」→ /api/app/auth/qr/confirm（网页端自动登录）或 /api/app/auth/qr/cancel（网页端提示已取消）
  */
 public class MineFragment extends Fragment {
 

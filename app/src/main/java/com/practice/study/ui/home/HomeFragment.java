@@ -1,4 +1,4 @@
-package com.practice.study.ui;
+package com.practice.study.ui.home;
 
 import android.os.Bundle;
 import android.text.TextUtils;
@@ -11,12 +11,12 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
-import com.practice.study.MainActivity;
 import com.practice.study.R;
 import com.practice.study.data.SessionManager;
+import com.practice.study.ui.main.MainActivity;
 
 /**
- * 首页：品牌问候卡 + 快捷入口（模型 / 房间）
+ * 首页：品牌问候卡 + 快捷入口（发现 / 通讯录）
  * 扫码确认网页端登录的入口放在「我的」页（类似支付宝 / 淘宝的扫一扫）
  */
 public class HomeFragment extends Fragment {
@@ -37,8 +37,8 @@ public class HomeFragment extends Fragment {
         tvGreeting = view.findViewById(R.id.tv_greeting);
         tvRoleChip = view.findViewById(R.id.tv_role_chip);
 
-        view.findViewById(R.id.card_model).setOnClickListener(v -> openTab(R.id.nav_model));
-        view.findViewById(R.id.card_room).setOnClickListener(v -> openTab(R.id.nav_room));
+        view.findViewById(R.id.card_discover).setOnClickListener(v -> openTab(R.id.nav_discover));
+        view.findViewById(R.id.card_contacts).setOnClickListener(v -> openTab(R.id.nav_contacts));
         renderHeader();
     }
 

@@ -1,4 +1,4 @@
-package com.practice.study.net;
+package com.practice.study.network;
 
 /** 后端业务异常：code 与后端统一响应结构一致（401 未登录/被顶下线，403 无权限，400 参数或业务错误） */
 public class ApiException extends Exception {

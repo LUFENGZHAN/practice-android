@@ -1,4 +1,4 @@
-package com.practice.study.util;
+package com.practice.study.common.utils;
 
 import android.net.Uri;
 

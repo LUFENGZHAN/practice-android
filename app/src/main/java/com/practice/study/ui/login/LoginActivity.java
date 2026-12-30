@@ -1,4 +1,4 @@
-package com.practice.study;
+package com.practice.study.ui.login;
 
 import android.content.Intent;
 import android.os.Bundle;
@@ -15,9 +15,11 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
+import com.practice.study.R;
 import com.practice.study.data.SessionManager;
-import com.practice.study.net.ApiClient;
-import com.practice.study.net.ApiException;
+import com.practice.study.network.ApiClient;
+import com.practice.study.network.ApiException;
+import com.practice.study.ui.main.MainActivity;
 
 import org.json.JSONObject;
 
@@ -25,7 +27,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * 登录页：账号密码登录（调用 /auth/login），可跳转注册页
+ * 登录页：账号密码登录（调用 /api/app/auth/login），可跳转注册页
  */
 public class LoginActivity extends AppCompatActivity {
 

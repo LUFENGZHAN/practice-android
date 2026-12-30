@@ -1,4 +1,4 @@
-package com.practice.study.net;
+package com.practice.study.network;
 
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -9,7 +9,7 @@ import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Shader;
 
-import com.practice.study.AppConfig;
+import com.practice.study.common.AppConfig;
 import com.practice.study.data.SessionManager;
 
 import org.json.JSONArray;
@@ -47,7 +47,7 @@ public final class ApiClient {
         JSONObject body = new JSONObject();
         body.put("username", username);
         body.put("password", password);
-        return request(context, "POST", "/auth/login", body, false);
+        return request(context, "POST", "/api/app/auth/login", body, false);
     }
 
     /** 自助注册：新账号默认普通用户角色 */
@@ -57,21 +57,21 @@ public final class ApiClient {
         body.put("username", username);
         body.put("nickname", nickname == null ? "" : nickname);
         body.put("password", password);
-        return request(context, "POST", "/auth/register", body, false);
+        return request(context, "POST", "/api/app/auth/register", body, false);
     }
 
     /** 当前登录用户信息（含 roleName、permissions） */
     public static JSONObject profile(Context context) throws ApiException, IOException, JSONException {
-        return request(context, "GET", "/auth/profile", null, true);
+        return request(context, "GET", "/api/app/auth/profile", null, true);
     }
 
     public static void logout(Context context) throws ApiException, IOException, JSONException {
-        request(context, "POST", "/auth/logout", null, true);
+        request(context, "POST", "/api/app/auth/logout", null, true);
     }
 
     /** 心跳检测：token 过期 / 被踢下线 / 账号被禁用时返回 401（由 ApiException 抛出） */
     public static void heartbeat(Context context) throws ApiException, IOException, JSONException {
-        requestData(context, "GET", "/auth/heartbeat", null, true);
+        requestData(context, "GET", "/api/app/auth/heartbeat", null, true);
     }
 
     /**
@@ -81,7 +81,7 @@ public final class ApiClient {
             throws ApiException, IOException, JSONException {
         JSONObject body = new JSONObject();
         body.put("ticket", ticket);
-        request(context, "POST", "/auth/qr/scan", body, true);
+        request(context, "POST", "/api/app/auth/qr/scan", body, true);
     }
 
     /**
@@ -91,7 +91,7 @@ public final class ApiClient {
             throws ApiException, IOException, JSONException {
         JSONObject body = new JSONObject();
         body.put("ticket", ticket);
-        request(context, "POST", "/auth/qr/confirm", body, true);
+        request(context, "POST", "/api/app/auth/qr/confirm", body, true);
     }
 
     /**
@@ -101,12 +101,12 @@ public final class ApiClient {
             throws ApiException, IOException, JSONException {
         JSONObject body = new JSONObject();
         body.put("ticket", ticket);
-        request(context, "POST", "/auth/qr/cancel", body, true);
+        request(context, "POST", "/api/app/auth/qr/cancel", body, true);
     }
 
     /** 当前账号在线登录设备列表（元素含 tokenValue、device、ip、loginAt、current） */
     public static JSONArray sessions(Context context) throws ApiException, IOException, JSONException {
-        Object data = requestData(context, "GET", "/auth/sessions", null, true);
+        Object data = requestData(context, "GET", "/api/app/auth/sessions", null, true);
         return data instanceof JSONArray ? (JSONArray) data : new JSONArray();
     }
 
@@ -115,7 +115,7 @@ public final class ApiClient {
             throws ApiException, IOException, JSONException {
         JSONObject body = new JSONObject();
         body.put("tokenValue", tokenValue);
-        requestData(context, "POST", "/auth/sessions/kick", body, true);
+        requestData(context, "POST", "/api/app/auth/sessions/kick", body, true);
     }
 
     /**
@@ -228,7 +228,7 @@ public final class ApiClient {
     }
 
     /**
-     * 无感刷新：用本地 refreshToken 调 /auth/refresh 换新 token 并保存到本地。
+     * 无感刷新：用本地 refreshToken 调 /api/app/auth/refresh 换新 token 并保存到本地。
      * 若其他线程已刷新过（本地 token 已变化）则直接视为刷新成功，由调用方重试原请求
      */
     private static boolean tryRefresh(Context context, String failedToken) {
@@ -245,7 +245,7 @@ public final class ApiClient {
             try {
                 JSONObject body = new JSONObject();
                 body.put("refreshToken", refreshToken);
-                Object result = executeData(context, "POST", "/auth/refresh", body, false);
+                Object result = executeData(context, "POST", "/api/app/auth/refresh", body, false);
                 JSONObject data = result instanceof JSONObject ? (JSONObject) result : null;
                 String newToken = data == null ? "" : data.optString("tokenValue", "");
                 if (newToken.isEmpty()) {
